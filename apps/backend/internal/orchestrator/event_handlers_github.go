@@ -224,7 +224,7 @@ func (s *Service) handleTaskPRUpdated(ctx context.Context, event *bus.Event) err
 		return nil
 	}
 	s.startTaskPRCIAutomation(ctx, pr)
-	s.handleTaskPRWorkflowEvent(ctx, pr)
+	s.handleTaskPRWorkflowEvent(ctx, githubTaskChange(pr))
 	return nil
 }
 
