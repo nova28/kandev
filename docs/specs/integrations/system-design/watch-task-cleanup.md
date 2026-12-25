@@ -4,6 +4,7 @@ system: integrations
 requirements:
   - REQ-INTEGRATIONS-WATCH-CLEANUP-001
   - REQ-INTEGRATIONS-WATCH-CLEANUP-002
+  - REQ-INTEGRATIONS-WATCH-CLEANUP-003
 created: 2026-09-22
 owners:
   - kandev
@@ -20,6 +21,7 @@ policies and call the existing task deletion adapters.
 | --- | --- |
 | REQ-INTEGRATIONS-WATCH-CLEANUP-001 | Candidate selection and compatibility |
 | REQ-INTEGRATIONS-WATCH-CLEANUP-002 | GitHub batch termination |
+| REQ-INTEGRATIONS-WATCH-CLEANUP-003 | Due workflow rule hold |
 
 ## Candidate selection and compatibility
 
@@ -124,3 +126,28 @@ cleanup after a rate-limit stop.
 
 Existing authorization and lifecycle protections remain authoritative. This
 local candidate filter needs no new architecture decision.
+
+## Due workflow rule hold
+
+The orchestrator answers "is a rule due" because it owns evaluation. It exposes
+`PRWorkflowRuleDue(ctx, taskID, state, outcomeAt)`, wired into the GitHub and
+GitLab services the way `TaskSessionChecker` is. It returns true when the task
+is unarchived and has a session, its current step declares actions for the
+state's trigger, `outcomeAt` is not before the step arrival, and the operation
+ledger has no applied entry for the outcome. It does not require the stored
+linked row to show the outcome yet. A waiting merge set (another linked request
+still open) also counts as due; the time limit bounds it.
+
+GitHub applies the check in `shouldDeleteReviewTaskWithClient` for a merged or
+closed PR, not for the "approved by me" terminal case. GitLab applies it in
+`deleteReviewMRTaskIfTerminal`. Both run it only under `auto`, after the
+existing user-message and lifecycle-prompt protections.
+
+`github_review_pr_tasks` and `gitlab_review_mr_tasks` gain a nullable
+`rule_hold_started_at`, added with each store's additive column migration. The
+first held sweep sets it. A sweep deletes once it is 15 minutes old. A predicate
+error retains the task without setting it, matching how other cleanup lookup
+errors retain today.
+
+GitLab review cleanup runs only from `POST /api/v1/gitlab/cleanup/review-tasks`;
+GitHub also sweeps on a schedule, so the race is mainly there.

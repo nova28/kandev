@@ -33,9 +33,26 @@ contract because they select cleanup candidates and request provider state.
 - **AC-INTEGRATIONS-WATCH-CLEANUP-002.3:** A cleanup sweep shall return its rate-limit error to its caller. That poll cycle shall skip its remaining cleanup calls after this error. Ordinary row errors shall preserve the row and retain existing continuation behavior.
 - **AC-INTEGRATIONS-WATCH-CLEANUP-002.4:** A later scheduled sweep shall remain able to retry. Cancellation shall stop remaining batch work. Requests already running within one feedback fetch may finish or be cancelled.
 
+### REQ-INTEGRATIONS-WATCH-CLEANUP-003: Hold review tasks for a due workflow rule
+
+A **due rule** is a `on_pr_merged` or `on_pr_closed` action on the task's
+current step that matches the outcome cleanup observed, has not run for it, and
+can still run under
+[Workflow PR lifecycle events](../../tasks/requirements/workflow-pr-lifecycle-events.md).
+
+- **AC-INTEGRATIONS-WATCH-CLEANUP-003.1:** Under `auto`, background and manual cleanup shall retain a GitHub or GitLab review task while it has a due rule, including when Kandev has not yet stored the merged or closed state.
+- **AC-INTEGRATIONS-WATCH-CLEANUP-003.2:** The hold shall end 15 minutes after cleanup first held the task, measured by Kandev and preserved across restarts, not by the provider's merge or close time.
+- **AC-INTEGRATIONS-WATCH-CLEANUP-003.3:** When the rule has run or can no longer run, the next sweep shall apply the normal `auto` conditions.
+- **AC-INTEGRATIONS-WATCH-CLEANUP-003.4:** When Kandev cannot determine whether a rule is due, it shall retain the task for that sweep.
+- **AC-INTEGRATIONS-WATCH-CLEANUP-003.5:** `never` and `always` shall keep their current behavior.
+
 ## Exclusions
 
 No cleanup policy, task retention setting, UI control, or provider credential
-contract is added. Unarchived tasks on a Done step remain active candidates.
+contract is added. The hold limit is not configurable. Unarchived tasks on a Done step remain active candidates.
 This contract does not guarantee spare quota against unrelated API consumers.
 GitLab and Azure DevOps reservation semantics remain unchanged.
+
+## Implementation plans
+
+- [Watch cleanup rule hold](../../../plans/watch-cleanup-rule-hold/plan.md)
